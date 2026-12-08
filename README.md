@@ -16,9 +16,10 @@ Designed around behavioural consistency, and around everyday South Asian home co
 - **Fully configurable habits.** Add, edit, reorder, archive and restore habits; each can be a tick or a tracked amount (minutes, reps, seconds, glasses…), daily or strength-days-only.
 - **Type your food, get a rough calorie estimate.** "2 roti, daal, chai half sugar" is read by a small offline parser (no AI model, no network): digits, fractions and Roman Urdu numbers, units like katori/plate/cup, typo tolerance, sugar and oil notes. Anything it doesn't know is flagged and left out of the total instead of being guessed; teach it once in one tap. Burn is estimated from height, age, weight and logged steps; the Progress tab shows a 7-day average over fully logged days only.
 - **Interactive weight chart.** Scrub with touch, mouse or arrow keys; target-pace line, checkpoint marker, range filter, and a regression-based weekly trend.
+- **Export a period.** Settings → Your data → *Export entries (CSV)…* picks a date range (last 7 / 30 days, this or last month, everything, or any From/To; both end dates included) and downloads the daily log and weigh-ins for just that period, with a live count of what's inside before you download. The JSON backup is always the whole thing, so a partial file can never be mistaken for a backup.
 - **Defensive data handling.** Every load and import passes through a single `normalize()` that validates and upgrades data (v1 → v2 → v3); CSV export neutralises spreadsheet-formula injection; the UI is built with a DOM helper instead of HTML strings, so user text can't become markup.
 - **Accessible.** Native `<dialog>` sheets, keyboard-operable controls, ARIA roles/labels, visible focus, `prefers-reduced-motion`, light/dark/auto theme.
-- **Tested.** 126 unit tests on the logic that matters (cross-midnight sleep maths, DST-safe date arithmetic, streaks over gaps, pace interpolation and regression, CSV escaping, schema migration, the food parser, calorie maths, store write batching), run in three time zones in CI.
+- **Tested.** 134 unit tests on the logic that matters (cross-midnight sleep maths, DST-safe date arithmetic, streaks over gaps, pace interpolation and regression, CSV escaping, schema migration, the food parser, calorie maths, store write batching), run in three time zones in CI.
 
 ## Architecture
 

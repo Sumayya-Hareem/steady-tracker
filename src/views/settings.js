@@ -3,10 +3,10 @@
 import { h } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { openSheet, confirmDialog, toast, download } from '../ui/dom.js';
-import { toISO } from '../core/dates.js';
+import { toISO, fmtDate } from '../core/dates.js';
 import { UNITS, normalize, isBackupShape } from '../core/schema.js';
 import { newHabitId } from '../core/habits.js';
-import { daysCSV, weightsCSV } from '../core/csv.js';
+import { RANGE_PRESETS, checkRange, daysCSV, presetRange, rangeCounts, rangeFileName, weightsCSV } from '../core/csv.js';
 import { discardLegacy, PRE_V3_KEY } from '../storage.js';
 import { ACTIVITY } from '../core/calories.js';
 import { addCustomFood, removeCustomFood } from '../core/foods.js';
@@ -195,6 +195,65 @@ export function mountSettings(ctx) {
           h('button', { class: 'btn ghost sm', type: 'button', onclick: () => store.setHabitArchived(x.id, false) }, 'Restore')))));
   }
 
+  /** Export just one period of entries (daily log and weigh-ins) as CSV. The JSON backup is always the whole thing. */
+  function openExport() {
+    const start = presetRange('month', todayISO, data());
+    const from = h('input', { type: 'date', id: 'ex_from', value: start.from });
+    const to = h('input', { type: 'date', id: 'ex_to', value: start.to });
+    const summary = h('p', { class: 'export-summary', 'aria-live': 'polite' });
+    const presets = RANGE_PRESETS.map((p) => h('button', { class: 'btn ghost sm', type: 'button', onclick: () => {
+      const r = presetRange(p.id, todayISO, data());
+      from.value = r.from;
+      to.value = r.to;
+      update();
+    } }, p.label));
+    const daysBtn = h('button', { class: 'btn', type: 'button' }, icon('download', 18), 'Daily log (CSV)');
+    const weighBtn = h('button', { class: 'btn ghost', type: 'button' }, icon('download', 18), 'Weigh-ins (CSV)');
+    const pretty = (iso) => fmtDate(iso, { day: 'numeric', month: 'short', year: 'numeric' });
+
+    function update() {
+      const range = { from: from.value, to: to.value };
+      const err = checkRange(range);
+      const counts = err ? null : rangeCounts(data(), range);
+      if (err) summary.textContent = err;
+      else if (counts.days === 0 && counts.weighIns === 0) summary.textContent = `Nothing is logged between ${pretty(range.from)} and ${pretty(range.to)}.`;
+      else summary.textContent = `${pretty(range.from)} to ${pretty(range.to)}: ${counts.days} ${counts.days === 1 ? 'day' : 'days'} with entries and ${counts.weighIns} ${counts.weighIns === 1 ? 'weigh-in' : 'weigh-ins'}.`;
+      summary.classList.toggle('bad', Boolean(err));
+      daysBtn.disabled = !counts || counts.days === 0;
+      weighBtn.disabled = !counts || counts.weighIns === 0;
+      RANGE_PRESETS.forEach((p, i) => {
+        const r = presetRange(p.id, todayISO, data());
+        presets[i].setAttribute('aria-pressed', String(r.from === range.from && r.to === range.to));
+      });
+    }
+    from.addEventListener('input', update);
+    to.addEventListener('input', update);
+    daysBtn.addEventListener('click', () => {
+      const range = { from: from.value, to: to.value };
+      download(rangeFileName('daily-log', range), daysCSV(data(), range), 'text/csv');
+      toast('Daily log downloaded.');
+    });
+    weighBtn.addEventListener('click', () => {
+      const range = { from: from.value, to: to.value };
+      download(rangeFileName('weigh-ins', range), weightsCSV(data(), range), 'text/csv');
+      toast('Weigh-ins downloaded.');
+    });
+    update();
+    openSheet({
+      title: 'Export entries',
+      body: [
+        h('p', { class: 'muted small' }, 'Pick a period. Only entries inside it go into the file, and both end dates are included.'),
+        h('div', { class: 'presets' }, presets),
+        h('div', { class: 'range-fields' },
+          h('div', { class: 'field' }, h('label', { for: 'ex_from' }, 'From'), from),
+          h('div', { class: 'field' }, h('label', { for: 'ex_to' }, 'To'), to)),
+        summary,
+        h('div', { class: 'btn-stack' }, daysBtn, weighBtn),
+        h('p', { class: 'small muted', style: { margin: '12px 0 0' } }, 'These files are for reading in a spreadsheet. Your full backup (JSON) always contains everything, so use that one to restore.'),
+      ],
+    });
+  }
+
   function dataCard() {
     const s = data().settings;
     const file = h('input', { type: 'file', id: 'importFile', accept: 'application/json,.json', class: 'hide' });
@@ -238,8 +297,7 @@ export function mountSettings(ctx) {
           toast('Backup downloaded.');
           refresh();
         } }, icon('download', 18), 'Export backup (JSON)'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => { download(`steady-daily-log-${todayISO}.csv`, daysCSV(data()), 'text/csv'); toast('Daily log downloaded.'); } }, 'Export daily log (CSV)'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => { download(`steady-weigh-ins-${todayISO}.csv`, weightsCSV(data()), 'text/csv'); toast('Weigh-ins downloaded.'); } }, 'Export weigh-ins (CSV)'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: openExport }, icon('download', 18), 'Export entries (CSV)…'),
         h('label', { class: 'btn ghost', for: 'importFile' }, icon('upload', 18), 'Restore from backup…'),
         file,
         preCopy),
