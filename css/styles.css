@@ -304,6 +304,14 @@ details[open] summary::after { transform: rotate(45deg); }
 .food-items button.chip { cursor: pointer; min-height: 32px; font-family: inherit; }
 .food-items .chip.rough { border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent); padding: 1px 8px; }
 .sheet-item { margin: 0 0 6px; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; }
+.presets .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.range-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.range-fields .field, .range-fields input { min-width: 0; width: 100%; }
+.range-fields input { padding-inline: 10px; }
+.export-summary { min-height: 2.6em; margin: 0 0 12px; font-size: 0.92rem; }
+.export-summary.bad { color: var(--danger); }
+.btn:disabled { opacity: 0.4; cursor: default; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 16px; }
 .choice { flex-direction: column; align-items: flex-start; gap: 0; width: 100%; min-height: 56px; padding: 8px 14px; text-align: left; line-height: 1.25; }
 .choice small { font-weight: 600; color: var(--muted); }

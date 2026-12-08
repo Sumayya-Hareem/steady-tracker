@@ -6,6 +6,7 @@ import { score, hasData } from './habits.js';
 import { sleepHours } from './sleep.js';
 import { MEAL_KEYS } from './schema.js';
 import { dayCalories } from './calories.js';
+import { addDays, isISODate } from './dates.js';
 
 export function csvCell(value) {
   if (value == null) return '';
@@ -16,7 +17,60 @@ export function csvCell(value) {
 
 export const toCSV = (rows) => `${rows.map((r) => r.map(csvCell).join(',')).join('\n')}\n`;
 
-export function daysCSV(data) {
+/* ---------- exporting just a period ---------- */
+
+/** Is `date` inside the range, ends included? A missing end means no limit. ISO dates compare correctly as text. */
+export const inRange = (date, { from, to } = {}) => (!from || date >= from) && (!to || date <= to);
+
+/** Quick ranges offered in the export sheet. */
+export const RANGE_PRESETS = [
+  { id: 'week', label: 'Last 7 days' },
+  { id: 'month', label: 'Last 30 days' },
+  { id: 'thisMonth', label: 'This month' },
+  { id: 'lastMonth', label: 'Last month' },
+  { id: 'all', label: 'Everything' },
+];
+
+/** First and last date that has anything logged (days with data, or weigh-ins), or null if nothing is. */
+export function dataSpan(data) {
+  const dates = [...Object.keys(data.days).filter((d) => hasData(data.days[d])), ...data.weights.map((w) => w.date)].sort();
+  return dates.length ? { first: dates[0], last: dates[dates.length - 1] } : null;
+}
+
+/** The { from, to } for a preset, counted back from today (so "last 7 days" is today and the six before it). */
+export function presetRange(id, todayISO, data) {
+  const monthStart = `${todayISO.slice(0, 8)}01`;
+  switch (id) {
+    case 'week': return { from: addDays(todayISO, -6), to: todayISO };
+    case 'month': return { from: addDays(todayISO, -29), to: todayISO };
+    case 'thisMonth': return { from: monthStart, to: todayISO };
+    case 'lastMonth': { const end = addDays(monthStart, -1); return { from: `${end.slice(0, 8)}01`, to: end }; }
+    case 'all': {
+      const span = data ? dataSpan(data) : null;
+      return { from: span ? span.first : todayISO, to: span && span.last > todayISO ? span.last : todayISO };
+    }
+    default: throw new Error(`Unknown range preset: ${id}`);
+  }
+}
+
+/** A message if the range can't be used, else null. */
+export function checkRange({ from, to } = {}) {
+  if (!isISODate(from) || !isISODate(to)) return 'Pick both dates.';
+  if (from > to) return 'The “From” date is after the “To” date.';
+  return null;
+}
+
+/** How much a range would export: days that have entries, and weigh-ins. */
+export function rangeCounts(data, range) {
+  return {
+    days: Object.keys(data.days).filter((d) => inRange(d, range) && hasData(data.days[d])).length,
+    weighIns: data.weights.filter((w) => inRange(w.date, range)).length,
+  };
+}
+
+export const rangeFileName = (kind, { from, to }) => `steady-${kind}-${from}_to_${to}.csv`;
+
+export function daysCSV(data, range = {}) {
   const habits = data.habits;
   const head = ['date', 'habits_done', 'habits_total'];
   for (const h of habits) {
@@ -27,6 +81,7 @@ export function daysCSV(data) {
 
   const rows = [head];
   for (const date of Object.keys(data.days).sort()) {
+    if (!inRange(date, range)) continue;
     const day = data.days[date];
     if (!hasData(day)) continue;
     const { done, total } = score(data, date);
@@ -46,9 +101,9 @@ export function daysCSV(data) {
   return toCSV(rows);
 }
 
-export function weightsCSV(data) {
+export function weightsCSV(data, range = {}) {
   return toCSV([
     ['date', 'weight_kg', `waist_${data.settings.waistUnit}`],
-    ...data.weights.map((w) => [w.date, w.kg, w.waist]),
+    ...data.weights.filter((w) => inRange(w.date, range)).map((w) => [w.date, w.kg, w.waist]),
   ]);
 }
